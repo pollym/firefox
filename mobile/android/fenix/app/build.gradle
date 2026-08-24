@@ -10,7 +10,7 @@ plugins {
     id 'org.mozilla.nimbus-gradle-plugin'
     id 'ApkSizePlugin'
     id 'jacoco'
-    id 'org.sonarqube' version '7.3.1.8318'
+    id 'org.sonarqube' version '7.4.0.8496'
     alias(libs.plugins.androidx.safeargs)
     alias(libs.plugins.dependency.analysis)
     alias(libs.plugins.kotlin.compose)
@@ -801,4 +801,12 @@ mozilla {
 dependencies {
     detektPlugins project(":components:tooling-detekt")
     detektPlugins project(":mozilla-detekt-rules")
+}
+
+sonar {
+    androidVariant = 'debug'
+    properties {
+        property "sonar.projectKey", "firefox-android"
+        property "sonar.host.url", "http://localhost:9000"
+    }
 }
