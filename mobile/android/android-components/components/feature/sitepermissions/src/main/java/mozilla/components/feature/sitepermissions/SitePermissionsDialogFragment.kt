@@ -10,6 +10,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.content.Intent.FLAG_ACTIVITY_NEW_TASK
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
@@ -21,12 +22,15 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.LinearLayout.LayoutParams
+import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.locationbutton.LocationButton
 import mozilla.components.support.base.android.NoObscuredTouchesDialogFragment
 import mozilla.components.support.base.log.logger.Logger
 import mozilla.components.support.ktx.android.content.appName
@@ -51,6 +55,9 @@ private const val KEY_DO_NOT_ASK_AGAIN_CHECKBOX_LABEL = "KEY_DO_NOT_ASK_AGAIN_CH
 private const val KEY_IS_NOTIFICATION_REQUEST = "KEY_IS_NOTIFICATION_REQUEST"
 private const val DEFAULT_VALUE = Int.MAX_VALUE
 private const val KEY_PERMISSION_ID = "KEY_PERMISSION_ID"
+private const val KEY_USE_LOCATION_BUTTON = "KEY_USE_LOCATION_BUTTON"
+private const val LOCATION_BUTTON_HEIGHT_DP = 48
+private const val LOCATION_BUTTON_MARGIN_DP = 16
 
 internal open class SitePermissionsDialogFragment :
     NoObscuredTouchesDialogFragment(), OnEnterAnimationCompleteListener {
@@ -108,6 +115,9 @@ internal open class SitePermissionsDialogFragment :
 
     internal val permissionRequestId: String
         get() = safeArguments.getString(KEY_PERMISSION_ID, "")
+
+    internal val useLocationButton: Boolean
+        get() = safeArguments.getBoolean(KEY_USE_LOCATION_BUTTON, false)
 
     // State
 
@@ -251,7 +261,73 @@ internal open class SitePermissionsDialogFragment :
             )
         }
 
+        if (useLocationButton && Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            replaceAllowWithLocationButton(positiveButton, negativeButton)
+        }
+
         return rootView
+    }
+
+    private fun styleLikePositiveButton(locationButton: LocationButton, density: Float) {
+        val cornerRadius = LOCATION_BUTTON_HEIGHT_DP * density / 2
+        locationButton.setCornerRadius(cornerRadius)
+        locationButton.setPressedCornerRadius(cornerRadius)
+        if (positiveButtonBackgroundColor != DEFAULT_VALUE) {
+            locationButton.setBackgroundColor(ContextCompat.getColor(requireContext(), positiveButtonBackgroundColor))
+        }
+        if (positiveButtonTextColor != DEFAULT_VALUE) {
+            val textColor = ContextCompat.getColor(requireContext(), positiveButtonTextColor)
+            locationButton.setTextColor(textColor)
+            locationButton.setIconTint(textColor)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    private fun replaceAllowWithLocationButton(positiveButton: Button, negativeButton: Button) {
+        val density = resources.displayMetrics.density
+        val marginPx = (LOCATION_BUTTON_MARGIN_DP * density).toInt()
+        val parent = positiveButton.parent as RelativeLayout
+        val originalNegativeParams = RelativeLayout.LayoutParams(negativeButton.layoutParams as RelativeLayout.LayoutParams)
+
+        val locationButton =
+            LocationButton(requireContext()).apply {
+                id = View.generateViewId()
+                parentActivity = requireActivity()
+                setTextType(LocationButton.TEXT_TYPE_USE_PRECISE_LOCATION)
+                styleLikePositiveButton(this, density)
+                layoutParams =
+                    RelativeLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        (LOCATION_BUTTON_HEIGHT_DP * density).toInt(),
+                    ).apply {
+                        addRule(RelativeLayout.BELOW, R.id.do_not_ask_again)
+                        setMargins(marginPx, marginPx / 2, marginPx, 0)
+                    }
+            }
+        positiveButton.visibility = View.GONE
+        parent.addView(locationButton)
+        negativeButton.layoutParams =
+            (negativeButton.layoutParams as RelativeLayout.LayoutParams).apply {
+                removeRule(RelativeLayout.START_OF)
+                removeRule(RelativeLayout.BELOW)
+                addRule(RelativeLayout.BELOW, locationButton.id)
+                addRule(RelativeLayout.ALIGN_PARENT_END)
+                setMargins(marginPx, marginPx / 2, marginPx, marginPx)
+            }
+
+        locationButton.setOnPermissionResultListener { granted ->
+            logger.info("Location button result: granted=$granted")
+            if (granted) {
+                feature?.onPositiveButtonPress(permissionRequestId, sessionId, userSelectionCheckBox)
+                dismiss()
+            }
+        }
+        locationButton.setOnErrorListener { error ->
+            logger.error("Location button error", error)
+            parent.removeView(locationButton)
+            positiveButton.visibility = VISIBLE
+            negativeButton.layoutParams = originalNegativeParams
+        }
     }
 
     private fun areSystemNotificationsEnabled() =
@@ -321,6 +397,7 @@ internal open class SitePermissionsDialogFragment :
             message: String? = null,
             negativeButtonText: String? = null,
             learnMoreLink: String? = null,
+            useLocationButton: Boolean = false,
         ): SitePermissionsDialogFragment {
             val fragment = SitePermissionsDialogFragment()
             val arguments = fragment.arguments ?: Bundle()
@@ -333,6 +410,7 @@ internal open class SitePermissionsDialogFragment :
                 putString(KEY_NEGATIVE_BUTTON_TEXT, negativeButtonText)
                 putString(KEY_PERMISSION_ID, permissionRequestId)
                 putString(KEY_LEARN_MORE_LINK, learnMoreLink)
+                putBoolean(KEY_USE_LOCATION_BUTTON, useLocationButton)
 
                 putBoolean(KEY_IS_NOTIFICATION_REQUEST, isNotificationRequest)
                 if (isNotificationRequest) {

@@ -54,6 +54,7 @@ dependencies {
 
     implementation libs.androidx.constraintlayout
     implementation libs.androidx.core
+    implementation "androidx.core.locationbutton:locationbutton:1.0.0-alpha01"
     implementation libs.androidx.lifecycle.livedata
     implementation libs.androidx.paging
     implementation libs.androidx.room.runtime

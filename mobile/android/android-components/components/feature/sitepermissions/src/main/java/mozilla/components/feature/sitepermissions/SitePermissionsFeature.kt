@@ -117,6 +117,7 @@ class SitePermissionsFeature(
     private val coroutineScope: CoroutineScope,
     private val exitFullscreenUseCase: SessionUseCases.ExitFullScreenUseCase = SessionUseCases(store).exitFullscreen,
     private val shouldShowDoNotAskAgainCheckBox: Boolean = true,
+    private val useLocationButton: Boolean = false,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     private val shouldHide: () -> Boolean = { false },
 ) : LifecycleAwareFeature, PermissionsFeature {
@@ -883,6 +884,7 @@ class SitePermissionsFeature(
                     shouldSelectRememberChoice =
                         dialogConfig?.shouldPreselectDoNotAskAgain ?: DialogConfig.DEFAULT_PRESELECT_DO_NOT_ASK_AGAIN,
                     learnMoreLink = learnMoreLink,
+                    useLocationButton = useLocationButton,
                 )
             }
             is ContentNotification -> {
@@ -1027,6 +1029,7 @@ class SitePermissionsFeature(
         isNotificationRequest: Boolean = false,
         @StringRes negativeButtonResId: Int? = null,
         learnMoreLink: String? = null,
+        useLocationButton: Boolean = false,
     ): SitePermissionsDialogFragment {
         val trimmedOrigin = trimOriginHttpsSchemeAndPort(origin)
         val title = context.getString(titleId, trimmedOrigin)
@@ -1052,6 +1055,7 @@ class SitePermissionsFeature(
             isNotificationRequest = isNotificationRequest,
             shouldSelectDoNotAskAgainCheckBox = shouldSelectRememberChoice,
             negativeButtonText = if (negativeButtonResId != null) context.getString(negativeButtonResId) else null,
+            useLocationButton = useLocationButton,
         )
     }
 

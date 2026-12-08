@@ -527,6 +527,7 @@ class BrowserFragment : BaseFragment(), UserInteractionHandler, AccessibilityMan
                     store = requireComponents.store,
                     coroutineScope = requireComponents.applicationScope,
                     shouldShowDoNotAskAgainCheckBox = false,
+                    useLocationButton = true,
                 ),
             owner = this,
             view = rootView,
